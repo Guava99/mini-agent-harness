@@ -1,7 +1,35 @@
 
 import toolRegistry from "./registry.js";
 import checkPermission from "./permissionManager.js";
+// 1. Sleep helper
+function sleep(ms) {
+    return new Promise(resolve => {
+        setTimeout(resolve, ms);
+    });
+}
 
+function withTimeout(promise,ms){
+    let timer;
+    const timeoutPromise=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{
+            reject(new Error("Operation timed out"));
+        },ms);  
+});
+return Promise.race([promise,timeoutPromise]).finally(()=>clearTimeout(timer));
+}
+async function executeWithRetry(tool,args,maxAttempts=3){
+    for(let attempt=1;attempt<=maxAttempts; attempt++){
+        try{
+            return await withTimeout(tool.execute(args),5000);
+        }catch(error){
+            console.log(`Attempt ${attempt} failed: ${error.message}`);
+            if(attempt===maxAttempts){
+                throw error;
+            }
+            await sleep(1000);
+        }
+    }
+}
 async function executeTool(toolName, args) {
     const tool = toolRegistry[toolName];
 
@@ -19,12 +47,17 @@ async function executeTool(toolName, args) {
     }
 
     console.log(`Executing tool: ${toolName}`);
+    function sleep(ms){
+        return new Promise(resolve => {setTimeout(resolve, ms);});
+    }
 
-    const result = await tool.execute(args);
+    // const result = await withTimeout(tool.execute(args), 5000); // 5 seconds timeout
+    const result = await executeWithRetry(tool, args, 3); // Retry up to 3 times
 
     console.log(`Tool completed: ${toolName}`);
 
     return result;
 }
+
 
 export default executeTool;

@@ -11,6 +11,14 @@ const toolRegistry={
         async execute(args){
             return args.a*args.b;
         }
+        // async execute(args){
+        //     await new Promise(resolve => setTimeout(resolve, 7000));
+        //     return args.a * args.b;
+
+        // }
+    //     async execute(args){
+    //         throw new Error("Simulated tool failure");
+    //     }
 
     },
     getTime:{

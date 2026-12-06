@@ -48,7 +48,7 @@
 
 import callModel from "../models/mockModel.js";
 import executeTool from "../tools/executor.js";
-
+import{ createRunState,updateRunState} from "./runState.js";
 import {
     createInitialMessages,
     addAssistantToolCall,
@@ -57,9 +57,12 @@ import {
 } from "../context/contextManager.js";
 
 async function runAgent(task) {
+    const run= createRunState(task);
     const messages = createInitialMessages(task);
-
-    for (let step = 0; step < 5; step++) {
+    console.log("Run started:",run);
+    const MAX_STEPS = 5;
+    try {
+    for (let step = 0; step < MAX_STEPS; step++) {
         console.log(`Agent step: ${step + 1}`);
 
         const context = getContext(messages);
@@ -68,10 +71,13 @@ async function runAgent(task) {
         console.log("Model response:", response);
 
         if (response.type === "final") {
+            updateRunState(run, "completed");
+            console.log("Run completed:", run);
             return response.content;
         }
 
         if (response.type === "tool_call") {
+            updateRunState(run,"waiting");
             addAssistantToolCall(messages, response);
 
             const result = await executeTool(
@@ -80,10 +86,19 @@ async function runAgent(task) {
             );
 
             addToolResult(messages, response.name, result);
+            updateRunState(run, "running");
+        }
+        else{
+            throw new Error("Unknown response type: " + response.type);
         }
     }
 
     throw new Error("Maximum steps reached");
 }
-
+catch (error) {
+    updateRunState(run, "failed", error);
+    console.error("Run failed:", run);
+    throw error;
+}   
+}
 export default runAgent;
