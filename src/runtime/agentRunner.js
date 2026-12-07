@@ -55,9 +55,11 @@ import {
     addToolResult,
     getContext
 } from "../context/contextManager.js";
-
+import{ saveRun} from "./runStore.js";
+import {logEvent} from "./eventLogger.js";
 async function runAgent(task) {
     const run= createRunState(task);
+    logEvent(run.id, "run_started", { task });
     const messages = createInitialMessages(task);
     console.log("Run started:",run);
     const MAX_STEPS = 5;
@@ -67,29 +69,38 @@ async function runAgent(task) {
 
         const context = getContext(messages);
         const response = await callModel(context);
-
+        logEvent(run.id,"model_response",{responseType:response.type});
         console.log("Model response:", response);
 
         if (response.type === "final") {
             updateRunState(run, "completed");
+            logEvent(run.id,"run.completed");
+            saveRun(run);
             console.log("Run completed:", run);
             return response.content;
-        }
+        }  
 
         if (response.type === "tool_call") {
-            updateRunState(run,"waiting");
-            addAssistantToolCall(messages, response);
+          updateRunState(run, "waiting");
 
-            const result = await executeTool(
-                response.name,
-                response.arguments
-            );
+          addAssistantToolCall(messages, response);
 
-            addToolResult(messages, response.name, result);
-            updateRunState(run, "running");
-        }
-        else{
-            throw new Error("Unknown response type: " + response.type);
+          logEvent(run.id, "tool.started", {
+            toolName: response.name,
+          });
+
+          const result = await executeTool(response.name, response.arguments);
+
+          logEvent(run.id, "tool.completed", {
+            toolName: response.name,
+            result,
+          });
+
+          addToolResult(messages, response.name, result);
+
+          updateRunState(run, "running");
+        } else {
+          throw new Error("Unknown response type: " + response.type);
         }
     }
 
@@ -97,6 +108,8 @@ async function runAgent(task) {
 }
 catch (error) {
     updateRunState(run, "failed", error);
+    logEvent(run.id, "run_failed", { error: error.message });
+    saveRun(run);
     console.error("Run failed:", run);
     throw error;
 }   

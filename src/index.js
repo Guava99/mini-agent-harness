@@ -15,12 +15,22 @@
 // }
 // askAI();
 import runAgent from "./runtime/agentRunner.js";
+import {getByHistory} from "./runtime/runStore.js";
+import{getEvents} from "./runtime/eventLogger.js";
+
 async function main(){
     try{
         const result=await runAgent(
             "Calculate 25 multiplied by40"
         );
         console.log("\n Final Answer:",result);
+        console.log("\n Run History:",getByHistory());
+        const history = getByHistory();
+        const latestRun = history[history.length - 1];
+
+        console.log("\nEvent History:");
+        console.log(getEvents(latestRun.id));
+        // console.log(getEvents(runId));
 
     }catch(error){
         console.error("Agent Error",error.message);
