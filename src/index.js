@@ -15,7 +15,7 @@
 // }
 // askAI();
 import runAgent from "./runtime/agentRunner.js";
-import {getByHistory} from "./runtime/runStore.js";
+import {getRunHistory,getRunById} from "./runtime/runStore.js";
 import{getEvents} from "./runtime/eventLogger.js";
 
 async function main(){
@@ -24,13 +24,19 @@ async function main(){
             "Calculate 25 multiplied by40"
         );
         console.log("\n Final Answer:",result);
-        console.log("\n Run History:",getByHistory());
-        const history = getByHistory();
+        console.log("\n Run History:",getRunHistory());
+        const history = getRunHistory();
+        history[0].status="hacked";
+        console.log("Modified copy ",history[0].status);
+        console.log("Original history",getRunHistory()[0].status);
         const latestRun = history[history.length - 1];
 
         console.log("\nEvent History:");
         console.log(getEvents(latestRun.id));
         // console.log(getEvents(runId));
+        const runId=getRunHistory()[0].id;
+        const selectedRun=getRunById(runId);
+        console.log("Selected Run:",selectedRun);
 
     }catch(error){
         console.error("Agent Error",error.message);
