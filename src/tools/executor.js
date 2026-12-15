@@ -1,28 +1,63 @@
 
 import toolRegistry from "./registry.js";
 import checkPermission from "./permissionManager.js";
-// 1. Sleep helper
+//sleep helper
+
 function sleep(ms) {
     return new Promise(resolve => {
         setTimeout(resolve, ms);
     });
 }
 
-function withTimeout(promise,ms){
+// function withTimeout(promise,ms){
+//     let timer;
+//     const timeoutPromise=new Promise((_,reject)=>{
+//         timer=setTimeout(()=>{
+//             reject(new Error("Operation timed out"));
+//         },ms);  
+// });
+// return Promise.race([promise,timeoutPromise]).finally(()=>clearTimeout(timer));
+//}
+function withTimeout(tool, args, ms) {
+    const controller = new AbortController();
     let timer;
-    const timeoutPromise=new Promise((_,reject)=>{
-        timer=setTimeout(()=>{
-            reject(new Error("Operation timed out"));
-        },ms);  
-});
-return Promise.race([promise,timeoutPromise]).finally(()=>clearTimeout(timer));
+
+    // Start tool execution and pass cancellation signal
+    const executionPromise = Promise.resolve().then(() =>
+        tool.execute(args, {
+            signal: controller.signal
+        })
+    );
+
+    // Create timeout
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            controller.abort();
+
+            const error = new Error("Operation timed out");
+            error.code = "TOOL_TIMEOUT";
+
+            reject(error);
+        }, ms);
+    });
+
+    // Whichever finishes first determines the result
+    return Promise.race([
+        executionPromise,
+        timeoutPromise
+    ]).finally(() => {
+        clearTimeout(timer);
+    });
 }
 async function executeWithRetry(tool,args,maxAttempts=3){
     for(let attempt=1;attempt<=maxAttempts; attempt++){
         try{
-            return await withTimeout(tool.execute(args),5000);
+            return await withTimeout(tool,args,5000);
         }catch(error){
             console.log(`Attempt ${attempt} failed: ${error.message}`);
+            if(error.code==="TOOL_TIMEOUT"){
+                throw error;
+            }
             if(attempt===maxAttempts){
                 throw error;
             }
